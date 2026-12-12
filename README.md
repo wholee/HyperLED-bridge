@@ -13,9 +13,10 @@ Part of the [**HyperLED**](https://github.com/wholee/HyperLED) project—usable 
   4. **Wayland ScreenCast Portal (`CAPTURE_PORTAL`):** `org.freedesktop.portal.ScreenCast` via `sd-bus` with persisted restore tokens.
 - **10-bit HDR Signaling & GLES2 Tone-Mapping:** Detects 10-bit PQ (`SMPTE2084`) and HLG signals from PipeWire `colorTransfer` and DRM `HDR_OUTPUT_METADATA`, supporting both `passthrough` signaling (for HyperHDR's 3D LUT) and on-GPU GLES2 BT.2020 PQ/HLG → sRGB tone-mapping.
 - **Universal Binary Baseline (`glibc 2.36`):** Release binaries are built in Debian 12 (`bookworm`) for broad compatibility across SteamOS, Arch/CachyOS, Fedora/Bazzite, Ubuntu 22.04+/24.04+, Debian 12+, and Batocera v37–v43+.
-- **Two Build Variants:**
-  - `hyperled-bridge-linux-<arch>` — Full build (PipeWire + DRM/KMS + X11 + Wayland Portal).
+- **Three Native Binaries:**
+  - `hyperled-bridge-linux-<arch>` — Full capture daemon (PipeWire + DRM/KMS + X11 + Wayland Portal).
   - `hyperled-bridge-kms-linux-<arch>` — Minimal KMS-only build linking only `libdrm`, `libEGL`, and `libGLESv2` (no `libpipewire`, `libsystemd`, or `libX11` dependencies).
+  - `hyperled-tray-linux-<arch>` — Zero-dependency `sd-bus` (`libsystemd.so.0`) `org.kde.StatusNotifierItem` + `com.canonical.dbusmenu` system tray daemon with an embedded 24×24 ARGB32 `IconPixmap` for SteamOS Desktop Mode / KDE Plasma.
 
 ## Documentation
 
@@ -30,6 +31,9 @@ make
 
 # Minimal KMS-only build (no PipeWire, systemd, or X11 dependencies)
 make kms
+
+# Zero-dependency sd-bus StatusNotifierItem system tray daemon
+make tray
 ```
 
 ## License

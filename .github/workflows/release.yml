@@ -39,7 +39,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for bin in dist/hyperled-bridge-*linux-${{ matrix.arch }}; do
+          for bin in dist/hyperled-*linux-${{ matrix.arch }}; do
             echo "Checking ${bin}..."
             if objdump -T "${bin}" | grep -Eo 'GLIBC_[0-9]+\.[0-9]+' | sort -uV | awk -F'[._]' '($2 > 2) || ($2 == 2 && $3 > 36) { exit 1 }'; then
               echo "OK: ${bin} requires GLIBC <= 2.36"
@@ -57,6 +57,7 @@ jobs:
           path: |
             dist/hyperled-bridge-linux-${{ matrix.arch }}
             dist/hyperled-bridge-kms-linux-${{ matrix.arch }}
+            dist/hyperled-tray-linux-${{ matrix.arch }}
 
   release:
     name: Publish GitHub Release
@@ -75,8 +76,8 @@ jobs:
         run: |
           set -euo pipefail
           cd artifacts
-          chmod +x hyperled-bridge-*
-          sha256sum hyperled-bridge-* > SHA256SUMS
+          chmod +x hyperled-*
+          sha256sum hyperled-* > SHA256SUMS
           cat SHA256SUMS
 
       - name: Publish Release
@@ -85,5 +86,5 @@ jobs:
           draft: false
           generate_release_notes: true
           files: |
-            artifacts/hyperled-bridge-*
+            artifacts/hyperled-*
             artifacts/SHA256SUMS
