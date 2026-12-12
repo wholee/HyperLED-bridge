@@ -1,0 +1,89 @@
+name: Build and Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.arch }})
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build Debian 12 (glibc 2.36) binaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          docker build -t hyperled-bridge-builder .
+          docker run --rm -u "$(id -u):$(id -g)" -v "${PWD}/dist:/export" hyperled-bridge-builder
+          ls -lh dist/
+
+      - name: Verify max GLIBC symbol version (<= 2.36)
+        shell: bash
+        run: |
+          set -euo pipefail
+          for bin in dist/hyperled-bridge-*linux-${{ matrix.arch }}; do
+            echo "Checking ${bin}..."
+            if objdump -T "${bin}" | grep -Eo 'GLIBC_[0-9]+\.[0-9]+' | sort -uV | awk -F'[._]' '($2 > 2) || ($2 == 2 && $3 > 36) { exit 1 }'; then
+              echo "OK: ${bin} requires GLIBC <= 2.36"
+            else
+              echo "::error::${bin} links a GLIBC symbol newer than 2.36"
+              objdump -T "${bin}" | grep -Eo 'GLIBC_[0-9]+\.[0-9]+' | sort -uV
+              exit 1
+            fi
+          done
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: binaries-${{ matrix.arch }}
+          path: |
+            dist/hyperled-bridge-linux-${{ matrix.arch }}
+            dist/hyperled-bridge-kms-linux-${{ matrix.arch }}
+
+  release:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd artifacts
+          chmod +x hyperled-bridge-*
+          sha256sum hyperled-bridge-* > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Publish Release
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: false
+          generate_release_notes: true
+          files: |
+            artifacts/hyperled-bridge-*
+            artifacts/SHA256SUMS
