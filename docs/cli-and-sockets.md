@@ -33,7 +33,7 @@ Reference for all command-line flags, `FLATBUF_*` environment variables, UNIX do
 | **`-f`** | `<fps>` | `FLATBUF_FPS` | `30` | Maximum capture frame rate in FPS (`0`–`240`). `0` disables rate limiting for PipeWire so frames are processed as fast as PipeWire delivers them (timer/poll-driven `kms`/`x11` Desktop Mode capture treats `0` as `60` FPS). |
 | **`-a`** | `<appid>` | `FLATBUF_APPID` | `0` | Gamescope focus AppID filter (`0`–`9223372036854775807`). `0` captures the full Gamescope composite output (including Steam menus and overlays). A value `> 0` instructs Gamescope to stream only the focused game window for that Steam AppID, excluding overlays. |
 | **`-D`** | *(none)* | `FLATBUF_DESKTOP_CAPTURE` | *(enabled)* | Disable Desktop Mode capture fallback (DRM/KMS, X11, and Wayland ScreenCast portal) when `gamescope` is not running. Set `FLATBUF_DESKTOP_CAPTURE=0` when using the env variable. |
-| **`-N`** | *(none)* | `FLATBUF_PORTAL_CAPTURE` | *(enabled)* | Never request Wayland `xdg-desktop-portal` ScreenCast sharing (prevents Wayland screen-sharing permission dialogs; direct DRM/KMS and X11 Desktop Mode still work without prompting). Set `FLATBUF_PORTAL_CAPTURE=0` when using the env variable. |
+| **`-N`** | *(none)* | `FLATBUF_PORTAL_CAPTURE` | *(enabled)* | Never request Wayland `xdg-desktop-portal` ScreenCast sharing (prevents Wayland screen-sharing permission dialogs; direct DRM/KMS and X11 Desktop Mode still work without prompting). Set `FLATBUF_PORTAL_CAPTURE=0` when using the env variable. Note: HyperLED's `main.py` controller (both Decky and `--standalone`) passes `-N` automatically; run `hyperled-bridge` directly without `-N` if you want unprivileged Wayland portal capture. |
 | **`-m`** | `<policy>` | `FLATBUF_MONITOR` | `auto` | DRM/KMS monitor selection policy: `auto` (prefer active external connector, fallback to internal/first), `external`, `internal`, or a DRM / Xorg-RandR connector name (`DP-1`, `DisplayPort-0`, `HDMI-A-1`, `HDMI-1`, `eDP-1`, `card1:DP-1`). |
 | **`-H`** | `<mode>` | `FLATBUF_HDR_MODE` | `auto` | HDR detection & GLES2 shader tone-mapping policy: `auto` (detect PipeWire `SMPTE2084`/HLG and DRM `HDR_OUTPUT_METADATA`, report `hdr=0\|1` in `STATUS`, and tone-map BT.2020 PQ/HLG → sRGB in GLES2 when HDR is active), `passthrough` (report `hdr=0\|1` in `STATUS` while passing raw pixels through so HyperLED/HyperHDR's 3D LUT handles tone-mapping without double conversion), `on` (force GLES2 HDR tone-mapping on), or `off` (force SDR). |
 | **`-v`** | *(none)* | `FLATBUF_VERBOSE` | *(off)* | Enable verbose per-frame logging and immediate error logging (instead of throttling repeated errors to 5-second intervals). Set `FLATBUF_VERBOSE=1` when using the env variable. |
@@ -63,11 +63,11 @@ Instead of starting a new capture loop, `-P`, `-R`, `-S`, and `-q` act as client
 
 ### 1. FlatBuffers Frame Socket (`-u`) — Local Video Streaming
 
-When HyperHDR's FlatBuffers Server is enabled (default), it creates a local UNIX domain socket at **`/tmp/hyperhdr-domain`**. Pointing `hyperled-bridge` at this socket with `-u /tmp/hyperhdr-domain` streams frames locally without TCP/IP overhead or `NetOrigin`/token checks.
+When an upstream HyperHDR FlatBuffers Server is enabled (default), it creates a local UNIX domain socket at **`/tmp/hyperhdr-domain`** (HyperLED's bundled headless HyperHDR instead uses a private `0700` socket at `$XDG_RUNTIME_DIR/hyperled/hyperhdr-flatbuf.sock` via `HYPERLED_FLATBUF_UNIX_SOCKET`). Pointing `hyperled-bridge` at a local socket with `-u <path>` streams frames locally without TCP/IP overhead or `NetOrigin`/token checks.
 
 - **Start the bridge in UNIX socket mode:**
   ```bash
-  ~/hyperled/hyperled-bridge -u /tmp/hyperhdr-domain -w 128 -h 72 -f 30
+  ~/hyperled/bin/hyperled-bridge -u /tmp/hyperhdr-domain -w 128 -h 72 -f 30
   ```
 - **Switching from UNIX socket to TCP:** If `FLATBUF_UNIX_SOCK` is set in the environment, passing `-i <REMOTE_IP>` without `-u` overrides it and connects over TCP/IP instead.
 
@@ -79,7 +79,7 @@ While running, `hyperled-bridge` listens on a `SOCK_STREAM` UNIX socket at `$XDG
 
 - **Check bridge telemetry, active monitor, render path, and HDR status:**
   ```bash
-  ~/hyperled/hyperled-bridge -S
+  ~/hyperled/bin/hyperled-bridge -S
   ```
   Example output:
   ```text
@@ -87,15 +87,15 @@ While running, `hyperled-bridge` listens on a `SOCK_STREAM` UNIX socket at `$XDG
   ```
 - **Pause capture:**
   ```bash
-  ~/hyperled/hyperled-bridge -P
+  ~/hyperled/bin/hyperled-bridge -P
   ```
 - **Resume and partially update settings live (omitted settings are preserved):**
   ```bash
-  ~/hyperled/hyperled-bridge -R -f 60
+  ~/hyperled/bin/hyperled-bridge -R -f 60
   ```
 - **Stop the running bridge gracefully:**
   ```bash
-  ~/hyperled/hyperled-bridge -q
+  ~/hyperled/bin/hyperled-bridge -q
   ```
 
 #### Option B: Send raw commands directly over the control socket
@@ -125,16 +125,16 @@ When `gamescope` is not running and `-D` is not set, `hyperled-bridge` automatic
 2. **`x11` (Xorg MIT-SHM / `XGetImage` — no prompts):** Used on Xorg Desktop Mode when `kms` is unavailable (automatically skipped on XWayland).
 3. **`portal` (Wayland `xdg-desktop-portal` ScreenCast):** Unprivileged Wayland fallback when `-N` is omitted, persisting a `restore_token` at `$XDG_STATE_HOME/hyperled/portal-restore-token`.
 
-### Compile-Time Backend Feature Flags (`backend/bridge/Makefile`)
+### Compile-Time Backend Feature Flags (`Makefile`)
 
-`backend/bridge/Makefile` supports building either the full multi-backend daemon or a minimal KMS-only binary (no `libpipewire`, `libsystemd`, or `libX11`, using a standalone `poll()` event loop):
+The repository [`Makefile`](../Makefile) supports building either the full multi-backend daemon or a minimal KMS-only binary (no `libpipewire`, `libsystemd`, or `libX11`, using a standalone `poll()` event loop):
 
 - **Full build (`PipeWire + Portal + KMS + X11`):**
   ```bash
-  make -C backend/bridge
+  make
   ```
 - **Minimal KMS-only build (`libdrm + EGL + GLESv2` only):**
   ```bash
-  make -C backend/bridge kms
+  make kms
   ```
 - **Custom backend combination:** override `HYPERLED_ENABLE_PIPEWIRE`, `HYPERLED_ENABLE_PORTAL`, `HYPERLED_ENABLE_X11`, and/or `HYPERLED_ENABLE_KMS` (`0` or `1`).
