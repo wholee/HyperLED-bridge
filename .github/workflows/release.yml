@@ -87,3 +87,17 @@ jobs:
           files: |
             artifacts/hyperled-*
             artifacts/SHA256SUMS
+
+      - name: Notify downstream platform repos
+        if: startsWith(github.ref, 'refs/tags/v') && env.DOWNSTREAM_DISPATCH_TOKEN != ''
+        env:
+          DOWNSTREAM_DISPATCH_TOKEN: ${{ secrets.DOWNSTREAM_DISPATCH_TOKEN }}
+        shell: bash
+        run: |
+          for target in wholee/HyperLED-decky wholee/HyperLED-desktop; do
+            curl -fsSL -X POST \
+              -H "Accept: application/vnd.github+json" \
+              -H "Authorization: Bearer ${DOWNSTREAM_DISPATCH_TOKEN}" \
+              "https://api.github.com/repos/${target}/dispatches" \
+              -d "{\"event_type\":\"upstream-release\",\"client_payload\":{\"component\":\"bridge\",\"tag\":\"${GITHUB_REF_NAME}\"}}" || true
+          done
