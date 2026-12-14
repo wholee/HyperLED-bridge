@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a Bug or Request a Feature (Central HyperLED Issues)
+    url: https://github.com/wholee/HyperLED/issues/new/choose
+    about: All HyperLED bug reports, feature requests, and support questions are tracked in wholee/HyperLED.
