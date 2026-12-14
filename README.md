@@ -21,6 +21,7 @@ Part of the [**HyperLED**](https://github.com/wholee/HyperLED) project—usable 
 
 - [**CLI Switches, Socket Control Protocol & Compile-Time Flags**](docs/cli-and-sockets.md)
 - [**Main HyperLED Repository & Releases**](https://github.com/wholee/HyperLED)
+- [**Bug Reports & Feature Requests**](https://github.com/wholee/HyperLED/issues)
 
 ## Building from Source
 

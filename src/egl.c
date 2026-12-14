@@ -376,6 +376,7 @@ int init_egl_for_drm_node(struct egl_ctx *e, int32_t out_w, int32_t out_h,
             glDeleteShader(vs);
         if (fs)
             glDeleteShader(fs);
+        destroy_egl(e);
         return -1;
     }
 
@@ -392,6 +393,7 @@ int init_egl_for_drm_node(struct egl_ctx *e, int32_t out_w, int32_t out_h,
     glGetProgramiv(e->prog, GL_LINK_STATUS, &linked);
     if (!linked) {
         log_msg("EGL", "Shader program link failed");
+        destroy_egl(e);
         return -1;
     }
     e->u_tex_loc = glGetUniformLocation(e->prog, "u_tex");
@@ -421,6 +423,7 @@ int init_egl_for_drm_node(struct egl_ctx *e, int32_t out_w, int32_t out_h,
     GLenum fb_status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
     if (fb_status != GL_FRAMEBUFFER_COMPLETE) {
         log_msg("EGL", "FBO incomplete (status=0x%x)", fb_status);
+        destroy_egl(e);
         return -1;
     }
 

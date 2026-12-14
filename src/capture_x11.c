@@ -234,10 +234,6 @@ static int x11_setup_shm(struct x11_ctx *x, int width, int height) {
         return -1;
     }
 
-    /* Mark segment for auto-removal once detached or process exits */
-    shmctl(x->shm_info.shmid, IPC_RMID, NULL);
-    x->shm_info.shmid = -1;
-
     x->shm_img->data = x->shm_info.shmaddr;
     x->shm_info.readOnly = False;
 
@@ -248,6 +244,10 @@ static int x11_setup_shm(struct x11_ctx *x, int width, int height) {
         x11_destroy_shm(x);
         return -1;
     }
+
+    /* Mark segment for auto-removal once both client and X server detach */
+    shmctl(x->shm_info.shmid, IPC_RMID, NULL);
+    x->shm_info.shmid = -1;
     x->shm_attached = 1;
     x->width = width;
     x->height = height;

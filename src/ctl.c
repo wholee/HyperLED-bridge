@@ -60,7 +60,14 @@ int create_ctl_socket(const char *path) {
         close(probe);
     }
 
-    unlink(path);
+    struct stat st;
+    if (lstat(path, &st) == 0) {
+        if (!S_ISSOCK(st.st_mode)) {
+            log_msg("CTL", "Refusing to unlink non-socket path: %s", path);
+            return -1;
+        }
+        unlink(path);
+    }
 
     int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
     if (fd < 0) {
@@ -68,11 +75,15 @@ int create_ctl_socket(const char *path) {
         return -1;
     }
 
-    if (bind(fd, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
+    mode_t old_umask = umask(0077);
+    int bind_rc = bind(fd, (struct sockaddr *)&addr, sizeof(addr));
+    umask(old_umask);
+    if (bind_rc < 0) {
         log_msg("CTL", "bind(%s) failed: %s", path, strerror(errno));
         close(fd);
         return -1;
     }
+    (void)chmod(path, 0600);
 
     if (listen(fd, 4) < 0) {
         log_msg("CTL", "listen(%s) failed: %s", path, strerror(errno));

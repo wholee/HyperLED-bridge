@@ -33,8 +33,8 @@ Reference for all command-line flags, `FLATBUF_*` environment variables, UNIX do
 | **`-f`** | `<fps>` | `FLATBUF_FPS` | `30` | Maximum capture frame rate in FPS (`0`–`240`). `0` disables rate limiting for PipeWire so frames are processed as fast as PipeWire delivers them (timer/poll-driven `kms`/`x11` Desktop Mode capture treats `0` as `60` FPS). |
 | **`-a`** | `<appid>` | `FLATBUF_APPID` | `0` | Gamescope focus AppID filter (`0`–`9223372036854775807`). `0` captures the full Gamescope composite output (including Steam menus and overlays). A value `> 0` instructs Gamescope to stream only the focused game window for that Steam AppID, excluding overlays. |
 | **`-D`** | *(none)* | `FLATBUF_DESKTOP_CAPTURE` | *(enabled)* | Disable Desktop Mode capture fallback (DRM/KMS, X11, and Wayland ScreenCast portal) when `gamescope` is not running. Set `FLATBUF_DESKTOP_CAPTURE=0` when using the env variable. |
-| **`-N`** | *(none)* | `FLATBUF_PORTAL_CAPTURE` | *(enabled)* | Never request Wayland `xdg-desktop-portal` ScreenCast sharing (prevents Wayland screen-sharing permission dialogs; direct DRM/KMS and X11 Desktop Mode still work without prompting). Set `FLATBUF_PORTAL_CAPTURE=0` when using the env variable. Note: HyperLED's `main.py` controller (both Decky and `--standalone`) passes `-N` automatically; run `hyperled-bridge` directly without `-N` if you want unprivileged Wayland portal capture. |
-| **`-m`** | `<policy>` | `FLATBUF_MONITOR` | `auto` | DRM/KMS monitor selection policy: `auto` (prefer active external connector, fallback to internal/first), `external`, `internal`, or a DRM / Xorg-RandR connector name (`DP-1`, `DisplayPort-0`, `HDMI-A-1`, `HDMI-1`, `eDP-1`, `card1:DP-1`). |
+| **`-N`** | *(none)* | `FLATBUF_PORTAL_CAPTURE` | *(enabled)* | Never request Wayland `xdg-desktop-portal` ScreenCast sharing (prevents Wayland screen-sharing permission dialogs; direct DRM/KMS and X11 Desktop Mode still work without prompting). Set `FLATBUF_PORTAL_CAPTURE=0` when using the env variable. Note: HyperLED passes `-N` in Decky mode and whenever `hyperled-bridge` has `cap_sys_admin+ep`, and omits `-N` in unprivileged Desktop mode so Wayland `xdg-desktop-portal` capture works out of the box. |
+| **`-m`** | `<policy>` | `FLATBUF_MONITOR` | `auto` | DRM/KMS monitor selection policy: `auto` (prefer active external connector, fallback to internal/first), `external`, `internal`, or a DRM / Xorg-RandR connector name (`DP-1`, `DisplayPort-0`, `HDMI-A-1`, `HDMI-1`, `eDP-1`, `card1:DP-1`). On KMS backends (`v2.2.0+`), active video DRM overlay planes (`DRM_PLANE_TYPE_OVERLAY`, e.g. Kodi DRM Prime NV12/P010 playback on LibreELEC) are automatically preferred over the primary GUI plane. |
 | **`-H`** | `<mode>` | `FLATBUF_HDR_MODE` | `auto` | HDR detection & GLES2 shader tone-mapping policy: `auto` (detect PipeWire `SMPTE2084`/HLG and DRM `HDR_OUTPUT_METADATA`, report `hdr=0\|1` in `STATUS`, and tone-map BT.2020 PQ/HLG → sRGB in GLES2 when HDR is active), `passthrough` (report `hdr=0\|1` in `STATUS` while passing raw pixels through so HyperLED/HyperHDR's 3D LUT handles tone-mapping without double conversion), `on` (force GLES2 HDR tone-mapping on), or `off` (force SDR). |
 | **`-v`** | *(none)* | `FLATBUF_VERBOSE` | *(off)* | Enable verbose per-frame logging and immediate error logging (instead of throttling repeated errors to 5-second intervals). Set `FLATBUF_VERBOSE=1` when using the env variable. |
 
@@ -67,7 +67,7 @@ When an upstream HyperHDR FlatBuffers Server is enabled (default), it creates a 
 
 - **Start the bridge in UNIX socket mode:**
   ```bash
-  ~/hyperled/bin/hyperled-bridge -u /tmp/hyperhdr-domain -w 128 -h 72 -f 30
+  ~/.local/bin/hyperled-bridge -u /tmp/hyperhdr-domain -w 128 -h 72 -f 30
   ```
 - **Switching from UNIX socket to TCP:** If `FLATBUF_UNIX_SOCK` is set in the environment, passing `-i <REMOTE_IP>` without `-u` overrides it and connects over TCP/IP instead.
 
@@ -79,7 +79,7 @@ While running, `hyperled-bridge` listens on a `SOCK_STREAM` UNIX socket at `$XDG
 
 - **Check bridge telemetry, active monitor, render path, and HDR status:**
   ```bash
-  ~/hyperled/bin/hyperled-bridge -S
+  ~/.local/bin/hyperled-bridge -S
   ```
   Example output:
   ```text
@@ -87,15 +87,15 @@ While running, `hyperled-bridge` listens on a `SOCK_STREAM` UNIX socket at `$XDG
   ```
 - **Pause capture:**
   ```bash
-  ~/hyperled/bin/hyperled-bridge -P
+  ~/.local/bin/hyperled-bridge -P
   ```
 - **Resume and partially update settings live (omitted settings are preserved):**
   ```bash
-  ~/hyperled/bin/hyperled-bridge -R -f 60
+  ~/.local/bin/hyperled-bridge -R -f 60
   ```
 - **Stop the running bridge gracefully:**
   ```bash
-  ~/hyperled/bin/hyperled-bridge -q
+  ~/.local/bin/hyperled-bridge -q
   ```
 
 #### Option B: Send raw commands directly over the control socket

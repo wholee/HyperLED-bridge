@@ -67,7 +67,7 @@ static void save_portal_restore_token(const char *token) {
     char path[PATH_MAX];
     resolve_portal_token_path(path, sizeof(path));
     ensure_parent_dirs(path);
-    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC | O_NOFOLLOW, 0600);
     if (fd < 0)
         return;
     size_t len = strlen(token);

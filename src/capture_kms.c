@@ -423,7 +423,8 @@ static void kms_cache_primary_plane_props(struct kms_ctx *k) {
         if (!pl)
             continue;
         int can_use_crtc = (pl->crtc_id == k->crtc_id) ||
-                           (crtc_index >= 0 && (pl->possible_crtcs & (1U << crtc_index)));
+                           (crtc_index >= 0 && crtc_index < 32 &&
+                            (pl->possible_crtcs & (1U << crtc_index)));
         if (can_use_crtc) {
             drmModeObjectPropertiesPtr props =
                 drmModeObjectGetProperties(k->fd, pl->plane_id, DRM_MODE_OBJECT_PLANE);
@@ -458,18 +459,37 @@ static void kms_cache_primary_plane_props(struct kms_ctx *k) {
                     }
                     drmModeFreeProperty(prop);
                 }
+                if (fb_prop && k->prop_fb_id == 0)
+                    k->prop_fb_id = fb_prop;
+                if (crtc_prop && k->prop_crtc_id == 0)
+                    k->prop_crtc_id = crtc_prop;
+                if (cw_prop && k->prop_crtc_w == 0)
+                    k->prop_crtc_w = cw_prop;
+                if (ch_prop && k->prop_crtc_h == 0)
+                    k->prop_crtc_h = ch_prop;
+                if (sx_prop && k->prop_src_x == 0)
+                    k->prop_src_x = sx_prop;
+                if (sy_prop && k->prop_src_y == 0)
+                    k->prop_src_y = sy_prop;
+                if (sw_prop && k->prop_src_w == 0)
+                    k->prop_src_w = sw_prop;
+                if (sh_prop && k->prop_src_h == 0)
+                    k->prop_src_h = sh_prop;
+                if (rot_prop && k->prop_rotation == 0)
+                    k->prop_rotation = rot_prop;
+
                 if (plane_type == DRM_PLANE_TYPE_PRIMARY && pl->crtc_id == k->crtc_id &&
                     k->primary_plane_id == 0) {
                     k->primary_plane_id = pl->plane_id;
-                    k->prop_fb_id = fb_prop;
-                    k->prop_crtc_id = crtc_prop;
-                    k->prop_crtc_w = cw_prop;
-                    k->prop_crtc_h = ch_prop;
-                    k->prop_src_x = sx_prop;
-                    k->prop_src_y = sy_prop;
-                    k->prop_src_w = sw_prop;
-                    k->prop_src_h = sh_prop;
-                    k->prop_rotation = rot_prop;
+                    if (fb_prop) k->prop_fb_id = fb_prop;
+                    if (crtc_prop) k->prop_crtc_id = crtc_prop;
+                    if (cw_prop) k->prop_crtc_w = cw_prop;
+                    if (ch_prop) k->prop_crtc_h = ch_prop;
+                    if (sx_prop) k->prop_src_x = sx_prop;
+                    if (sy_prop) k->prop_src_y = sy_prop;
+                    if (sw_prop) k->prop_src_w = sw_prop;
+                    if (sh_prop) k->prop_src_h = sh_prop;
+                    if (rot_prop) k->prop_rotation = rot_prop;
                 } else if (plane_type == DRM_PLANE_TYPE_OVERLAY && k->overlay_plane_count < 8) {
                     k->overlay_plane_ids[k->overlay_plane_count++] = pl->plane_id;
                 }
@@ -704,6 +724,7 @@ static int kms_enumerate_outputs(struct kms_output *out, int max_out) {
             continue;
 
         (void)drmSetClientCap(fd, DRM_CLIENT_CAP_UNIVERSAL_PLANES, 1);
+    (void)drmSetClientCap(fd, DRM_CLIENT_CAP_ATOMIC, 1);
         drmModeResPtr res = drmModeGetResources(fd);
         if (!res) {
             close(fd);
@@ -886,8 +907,11 @@ void kms_close(struct kms_ctx *k) {
     k->crtc_id = 0;
     k->connector_id = 0;
     k->primary_plane_id = 0;
+    k->overlay_plane_count = 0;
     k->prop_fb_id = 0;
     k->prop_crtc_id = 0;
+    k->prop_crtc_w = 0;
+    k->prop_crtc_h = 0;
     k->prop_src_x = 0;
     k->prop_src_y = 0;
     k->prop_src_w = 0;
@@ -955,6 +979,7 @@ int kms_open(struct kms_ctx *k, const char *policy) {
     if (fd < 0)
         return -1;
     (void)drmSetClientCap(fd, DRM_CLIENT_CAP_UNIVERSAL_PLANES, 1);
+    (void)drmSetClientCap(fd, DRM_CLIENT_CAP_ATOMIC, 1);
 
     k->fd = fd;
     k->crtc_id = outputs[picked].crtc_id;
