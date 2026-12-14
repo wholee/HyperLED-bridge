@@ -214,8 +214,12 @@ struct kms_ctx {
     uint32_t crtc_id;          /* Currently tracked active CRTC */
     uint32_t connector_id;     /* Active DRM connector ID (0 if unknown) */
     uint32_t primary_plane_id; /* Cached DRM primary plane ID for crtc_id */
+    uint32_t overlay_plane_ids[8]; /* Cached DRM overlay planes usable by crtc_id (Kodi DRM Prime) */
+    int overlay_plane_count;
     uint32_t prop_fb_id;       /* Cached plane property IDs to avoid per-frame string lookups */
     uint32_t prop_crtc_id;
+    uint32_t prop_crtc_w;
+    uint32_t prop_crtc_h;
     uint32_t prop_src_x;
     uint32_t prop_src_y;
     uint32_t prop_src_w;

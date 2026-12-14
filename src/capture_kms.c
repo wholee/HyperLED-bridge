@@ -359,15 +359,41 @@ enum hdr_transfer kms_probe_any_hdr_transfer(void) {
     return detected;
 }
 
+static int kms_is_video_fourcc(uint32_t fourcc) {
+    switch (fourcc) {
+    case DRM_FORMAT_NV12:
+    case DRM_FORMAT_NV21:
+    case DRM_FORMAT_YUV420:
+    case DRM_FORMAT_YVU420:
+    case DRM_FORMAT_YUYV:
+    case DRM_FORMAT_UYVY:
+#ifdef DRM_FORMAT_P010
+    case DRM_FORMAT_P010:
+#endif
+#ifdef DRM_FORMAT_P012
+    case DRM_FORMAT_P012:
+#endif
+#ifdef DRM_FORMAT_P016
+    case DRM_FORMAT_P016:
+#endif
+        return 1;
+    default:
+        return 0;
+    }
+}
+
 /*
- * Locate the universal primary plane currently driving `k->crtc_id` and cache
- * its plane_id and atomic property IDs (FB_ID, CRTC_ID, SRC_X/Y/W/H, rotation)
- * so per-frame grabs only perform a single drmModeObjectGetProperties() call.
+ * Locate the universal primary plane currently driving `k->crtc_id` plus any
+ * overlay planes compatible with `k->crtc_id` (e.g. Kodi DRM Prime NV12/P010
+ * video planes on LibreELEC) and cache their atomic property IDs.
  */
 static void kms_cache_primary_plane_props(struct kms_ctx *k) {
     k->primary_plane_id = 0;
+    k->overlay_plane_count = 0;
     k->prop_fb_id = 0;
     k->prop_crtc_id = 0;
+    k->prop_crtc_w = 0;
+    k->prop_crtc_h = 0;
     k->prop_src_x = 0;
     k->prop_src_y = 0;
     k->prop_src_w = 0;
@@ -376,32 +402,49 @@ static void kms_cache_primary_plane_props(struct kms_ctx *k) {
     if (!k || k->fd < 0 || k->crtc_id == 0)
         return;
 
+    int crtc_index = -1;
+    drmModeResPtr res = drmModeGetResources(k->fd);
+    if (res) {
+        for (int c = 0; c < res->count_crtcs; c++) {
+            if (res->crtcs[c] == k->crtc_id) {
+                crtc_index = c;
+                break;
+            }
+        }
+        drmModeFreeResources(res);
+    }
+
     drmModePlaneResPtr pres = drmModeGetPlaneResources(k->fd);
     if (!pres)
         return;
 
-    for (uint32_t i = 0; i < pres->count_planes && k->primary_plane_id == 0; i++) {
+    for (uint32_t i = 0; i < pres->count_planes; i++) {
         drmModePlanePtr pl = drmModeGetPlane(k->fd, pres->planes[i]);
         if (!pl)
             continue;
-        if (pl->crtc_id == k->crtc_id) {
+        int can_use_crtc = (pl->crtc_id == k->crtc_id) ||
+                           (crtc_index >= 0 && (pl->possible_crtcs & (1U << crtc_index)));
+        if (can_use_crtc) {
             drmModeObjectPropertiesPtr props =
                 drmModeObjectGetProperties(k->fd, pl->plane_id, DRM_MODE_OBJECT_PLANE);
             if (props) {
-                int is_primary = 0;
-                uint32_t fb_prop = 0, crtc_prop = 0;
+                uint64_t plane_type = 0xFFFFFFFFULL;
+                uint32_t fb_prop = 0, crtc_prop = 0, cw_prop = 0, ch_prop = 0;
                 uint32_t sx_prop = 0, sy_prop = 0, sw_prop = 0, sh_prop = 0, rot_prop = 0;
                 for (uint32_t p = 0; p < props->count_props; p++) {
                     drmModePropertyPtr prop = drmModeGetProperty(k->fd, props->props[p]);
                     if (!prop)
                         continue;
-                    if (strcmp(prop->name, "type") == 0 &&
-                        props->prop_values[p] == DRM_PLANE_TYPE_PRIMARY) {
-                        is_primary = 1;
+                    if (strcmp(prop->name, "type") == 0) {
+                        plane_type = props->prop_values[p];
                     } else if (strcmp(prop->name, "FB_ID") == 0) {
                         fb_prop = prop->prop_id;
                     } else if (strcmp(prop->name, "CRTC_ID") == 0) {
                         crtc_prop = prop->prop_id;
+                    } else if (strcmp(prop->name, "CRTC_W") == 0) {
+                        cw_prop = prop->prop_id;
+                    } else if (strcmp(prop->name, "CRTC_H") == 0) {
+                        ch_prop = prop->prop_id;
                     } else if (strcmp(prop->name, "SRC_X") == 0) {
                         sx_prop = prop->prop_id;
                     } else if (strcmp(prop->name, "SRC_Y") == 0) {
@@ -415,15 +458,20 @@ static void kms_cache_primary_plane_props(struct kms_ctx *k) {
                     }
                     drmModeFreeProperty(prop);
                 }
-                if (is_primary) {
+                if (plane_type == DRM_PLANE_TYPE_PRIMARY && pl->crtc_id == k->crtc_id &&
+                    k->primary_plane_id == 0) {
                     k->primary_plane_id = pl->plane_id;
                     k->prop_fb_id = fb_prop;
                     k->prop_crtc_id = crtc_prop;
+                    k->prop_crtc_w = cw_prop;
+                    k->prop_crtc_h = ch_prop;
                     k->prop_src_x = sx_prop;
                     k->prop_src_y = sy_prop;
                     k->prop_src_w = sw_prop;
                     k->prop_src_h = sh_prop;
                     k->prop_rotation = rot_prop;
+                } else if (plane_type == DRM_PLANE_TYPE_OVERLAY && k->overlay_plane_count < 8) {
+                    k->overlay_plane_ids[k->overlay_plane_count++] = pl->plane_id;
                 }
                 drmModeFreeObjectProperties(props);
             }
@@ -475,6 +523,78 @@ static int kms_query_scanout_geometry(struct kms_ctx *k, struct kms_scanout_geom
 
     if (k->primary_plane_id == 0)
         kms_cache_primary_plane_props(k);
+
+    /*
+     * Prefer an active video DRM overlay plane (e.g. Kodi DRM Prime NV12/P010
+     * playback on LibreELEC) when attached to our CRTC; otherwise capture the
+     * primary GUI plane below.
+     */
+    for (int oi = 0; oi < k->overlay_plane_count; oi++) {
+        drmModeObjectPropertiesPtr oprops =
+            drmModeObjectGetProperties(k->fd, k->overlay_plane_ids[oi], DRM_MODE_OBJECT_PLANE);
+        if (!oprops)
+            continue;
+        uint64_t o_crtc = 0, o_fb = 0, o_cw = 0, o_ch = 0;
+        uint64_t sx_fp = 0, sy_fp = 0, sw_fp = 0, sh_fp = 0;
+        uint64_t rot_mask = DRM_MODE_ROTATE_0;
+        for (uint32_t i = 0; i < oprops->count_props; i++) {
+            uint32_t pid = oprops->props[i];
+            uint64_t val = oprops->prop_values[i];
+            if (pid == k->prop_crtc_id && pid != 0)
+                o_crtc = val;
+            else if (pid == k->prop_fb_id && pid != 0)
+                o_fb = val;
+            else if (pid == k->prop_crtc_w && pid != 0)
+                o_cw = val;
+            else if (pid == k->prop_crtc_h && pid != 0)
+                o_ch = val;
+            else if (pid == k->prop_src_x && pid != 0)
+                sx_fp = val;
+            else if (pid == k->prop_src_y && pid != 0)
+                sy_fp = val;
+            else if (pid == k->prop_src_w && pid != 0)
+                sw_fp = val;
+            else if (pid == k->prop_src_h && pid != 0)
+                sh_fp = val;
+            else if (pid == k->prop_rotation && pid != 0)
+                rot_mask = val;
+        }
+        drmModeFreeObjectProperties(oprops);
+
+        if (o_crtc != k->crtc_id || o_fb == 0)
+            continue;
+
+        drmModeFB2Ptr fb2 = drmModeGetFB2(k->fd, (uint32_t)o_fb);
+        if (!fb2)
+            continue;
+        int is_video = kms_is_video_fourcc(fb2->pixel_format);
+        uint64_t crtc_area = (out->has_src_rect && out->src_w > 0 && out->src_h > 0)
+                                 ? (uint64_t)(out->src_w * out->src_h)
+                                 : 0;
+        int is_large = (crtc_area > 0 && o_cw * o_ch >= crtc_area / 2);
+        kms_close_fb2_handles(k->fd, fb2);
+        drmModeFreeFB2(fb2);
+
+        if (is_video || is_large) {
+            out->fb_id = (uint32_t)o_fb;
+            if (sw_fp >= 65536ULL && sh_fp >= 65536ULL) {
+                out->src_x = (double)sx_fp / 65536.0;
+                out->src_y = (double)sy_fp / 65536.0;
+                out->src_w = (double)sw_fp / 65536.0;
+                out->src_h = (double)sh_fp / 65536.0;
+                out->has_src_rect = 1;
+            }
+            if (rot_mask & DRM_MODE_ROTATE_90)
+                out->plane_rot_ccw = 90;
+            else if (rot_mask & DRM_MODE_ROTATE_180)
+                out->plane_rot_ccw = 180;
+            else if (rot_mask & DRM_MODE_ROTATE_270)
+                out->plane_rot_ccw = 270;
+            out->reflect_x = (rot_mask & DRM_MODE_REFLECT_X) ? 1 : 0;
+            out->reflect_y = (rot_mask & DRM_MODE_REFLECT_Y) ? 1 : 0;
+            return 0;
+        }
+    }
 
     if (k->primary_plane_id != 0) {
         drmModeObjectPropertiesPtr props =
