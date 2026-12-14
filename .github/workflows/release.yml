@@ -57,7 +57,6 @@ jobs:
           path: |
             dist/hyperled-bridge-linux-${{ matrix.arch }}
             dist/hyperled-bridge-kms-linux-${{ matrix.arch }}
-            dist/hyperled-tray-linux-${{ matrix.arch }}
 
   release:
     name: Publish GitHub Release

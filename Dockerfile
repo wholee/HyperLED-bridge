@@ -17,7 +17,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /workspace
 COPY Makefile /workspace/Makefile
 COPY src /workspace/src
-COPY tray /workspace/tray
 
 RUN set -eux && \
     mkdir -p /out && \
@@ -28,8 +27,6 @@ RUN set -eux && \
     make kms && \
     mv hyperled-bridge-kms "/out/hyperled-bridge-kms-linux-${ARCH}" && \
     strip --strip-unneeded "/out/hyperled-bridge-kms-linux-${ARCH}" && \
-    make tray TRAY_OUT="/out/hyperled-tray-linux-${ARCH}" && \
-    strip --strip-unneeded "/out/hyperled-tray-linux-${ARCH}" && \
     cd /out && \
     sha256sum hyperled-* > SHA256SUMS
 

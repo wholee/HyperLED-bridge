@@ -9,7 +9,6 @@
 # Targets:
 #   make          -> builds 'hyperled-bridge' with all enabled backends
 #   make kms      -> builds 'hyperled-bridge-kms' linking ONLY libdrm, egl, glesv2 (no PipeWire/systemd/X11)
-#   make tray     -> builds 'hyperled-tray' (sd-bus StatusNotifierItem + dbusmenu tray daemon)
 #   make clean    -> removes built binaries
 
 CC         ?= gcc
@@ -48,11 +47,7 @@ FEATURE_DEFS := \
 PKG_CFLAGS := $(shell $(PKG_CONFIG) --cflags $(PKGS))
 PKG_LIBS   := $(shell $(PKG_CONFIG) --libs $(PKGS))
 
-TRAY_OUT     ?= hyperled-tray
-TRAY_CFLAGS  := $(shell $(PKG_CONFIG) --cflags libsystemd)
-TRAY_LIBS    := $(shell $(PKG_CONFIG) --libs libsystemd)
-
-.PHONY: all kms tray clean
+.PHONY: all kms clean
 
 all: $(OUT)
 
@@ -66,10 +61,5 @@ kms:
 		HYPERLED_ENABLE_X11=0 \
 		HYPERLED_ENABLE_KMS=1
 
-tray: $(TRAY_OUT)
-
-$(TRAY_OUT): tray/tray.c
-	$(CC) $(CFLAGS) $(TRAY_CFLAGS) tray/tray.c -o $@ $(LDFLAGS) $(TRAY_LIBS)
-
 clean:
-	rm -f hyperled-bridge hyperled-bridge-kms hyperled-tray
+	rm -f hyperled-bridge hyperled-bridge-kms
