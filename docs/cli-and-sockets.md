@@ -22,7 +22,7 @@ Reference for all command-line flags, `FLATBUF_*` environment variables, UNIX do
 | **`-T`** | `<ms>` | `FLATBUF_RUNTIME_TIMEOUT_MS` | `500` | Runtime TCP connect and send timeout (`SO_SNDTIMEO`, clamped to at least `200` ms) in milliseconds (`1`–`60000`) used for async reconnects, runtime frame writes, and live updates. |
 | **`-O`** | `<origin>` | `FLATBUF_ORIGIN` | `HyperLED` | Client origin string (`1`–`63` chars) sent in the FlatBuffers `Command_Register` handshake upon connecting. |
 | **`-y`** | `<priority>` | `FLATBUF_PRIORITY` | `150` | FlatBuffers `Command_Register` priority channel (`100`–`199`). Lower numbers take higher precedence in HyperHDR/Hyperion while staying below foreground startup effects (`50`) and above background effects (`240`). |
-| — | — | `FLATBUF_DEDUP` | `auto` | Static-frame deduplication policy: `auto` (skip re-sending identical downscaled RGB24 frames over TCP while preserving 1 Hz keepalives), `on`/`1` (deduplicate on both TCP and UNIX), or `off`/`0` (send every frame). |
+| - | - | `FLATBUF_DEDUP` | `auto` | Static-frame deduplication policy: `auto` (skip re-sending identical downscaled RGB24 frames over TCP while preserving 1 Hz keepalives), `on`/`1` (deduplicate on both TCP and UNIX), or `off`/`0` (send every frame). |
 
 ### Capture, Monitor, HDR & Logging Switches
 
@@ -34,7 +34,7 @@ Reference for all command-line flags, `FLATBUF_*` environment variables, UNIX do
 | **`-a`** | `<appid>` | `FLATBUF_APPID` | `0` | Gamescope focus AppID filter (`0`–`9223372036854775807`). `0` captures the full Gamescope composite output (including Steam menus and overlays). A value `> 0` instructs Gamescope to stream only the focused game window for that Steam AppID, excluding overlays. |
 | **`-D`** | *(none)* | `FLATBUF_DESKTOP_CAPTURE` | *(enabled)* | Disable Desktop Mode capture fallback (DRM/KMS, X11, and Wayland ScreenCast portal) when `gamescope` is not running. Set `FLATBUF_DESKTOP_CAPTURE=0` when using the env variable. |
 | **`-N`** | *(none)* | `FLATBUF_PORTAL_CAPTURE` | *(enabled)* | Never request Wayland `xdg-desktop-portal` ScreenCast sharing (prevents Wayland screen-sharing permission dialogs; direct DRM/KMS and X11 Desktop Mode still work without prompting). Set `FLATBUF_PORTAL_CAPTURE=0` when using the env variable. Note: HyperLED passes `-N` in Decky mode and whenever `hyperled-bridge` has `cap_sys_admin+ep`, and omits `-N` in unprivileged Desktop mode so Wayland `xdg-desktop-portal` capture works out of the box. |
-| **`-m`** | `<policy>` | `FLATBUF_MONITOR` | `auto` | DRM/KMS monitor selection policy: `auto` (prefer active external connector, fallback to internal/first), `external`, `internal`, or a DRM / Xorg-RandR connector name (`DP-1`, `DisplayPort-0`, `HDMI-A-1`, `HDMI-1`, `eDP-1`, `card1:DP-1`). On KMS backends (`v2.2.0+`), active video DRM overlay planes (`DRM_PLANE_TYPE_OVERLAY`, e.g. Kodi DRM Prime NV12/P010 playback on LibreELEC) are automatically preferred over the primary GUI plane. |
+| **`-m`** | `<policy>` | `FLATBUF_MONITOR` | `auto` | DRM/KMS monitor selection policy: `auto` (prefer active external connector, fallback to internal/first), `external`, `internal`, or a DRM / Xorg-RandR connector name (`DP-1`, `DisplayPort-0`, `HDMI-A-1`, `HDMI-1`, `eDP-1`, `card1:DP-1`). Since `v2.2.0`, KMS capture also automatically prefers active YUV/video `DRM_PLANE_TYPE_OVERLAY` planes (NV12/P010/P012/P016) for Kodi DRM Prime playback while falling back to the primary GUI plane. |
 | **`-H`** | `<mode>` | `FLATBUF_HDR_MODE` | `auto` | HDR detection & GLES2 shader tone-mapping policy: `auto` (detect PipeWire `SMPTE2084`/HLG and DRM `HDR_OUTPUT_METADATA`, report `hdr=0\|1` in `STATUS`, and tone-map BT.2020 PQ/HLG → sRGB in GLES2 when HDR is active), `passthrough` (report `hdr=0\|1` in `STATUS` while passing raw pixels through so HyperLED/HyperHDR's 3D LUT handles tone-mapping without double conversion), `on` (force GLES2 HDR tone-mapping on), or `off` (force SDR). |
 | **`-v`** | *(none)* | `FLATBUF_VERBOSE` | *(off)* | Enable verbose per-frame logging and immediate error logging (instead of throttling repeated errors to 5-second intervals). Set `FLATBUF_VERBOSE=1` when using the env variable. |
 
@@ -47,10 +47,10 @@ Instead of starting a new capture loop, `-P`, `-R`, `-S`, and `-q` act as client
 | Switch | Argument | Env Variable | Default | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | **`-s`** | `<ctl_sock\|->` | `FLATBUF_CTL_SOCK` | `$XDG_RUNTIME_DIR/hyperled-bridge.sock` *(or `/tmp/hyperled-bridge.sock` if `XDG_RUNTIME_DIR` is unset)* | Control UNIX socket path (max 107 chars), or `-` to disable the control socket. |
-| **`-P`** | *(none)* | — | — | **Pause** the active bridge instance. Stops sending frames and closes the FlatBuffers connection, while keeping the PipeWire stream attached for fast resume. |
-| **`-R`** | *(none)* | — | — | **Resume** (and optionally reconfigure) a paused or running bridge instance. Updates **only** the flags explicitly passed on the command line (e.g. `hyperled-bridge -R -f 60` updates `fps` to `60` without clobbering target or resolution). |
-| **`-S`** | *(none)* | — | — | **Status** query. Prints `OK connected=<0\|1> paused=<0\|1> target=<unix:path\|host:port> source=<none\|gamescope\|kms\|x11\|portal> monitor=<conn\|-> res=<WxH> fps=<N> sent_fps=<F> path=<egl\|cpu\|none> hdr=<0\|1> hdr_mode=<mode> verbose=<0\|1>` and exits `0` if running (`1` otherwise). |
-| **`-q`** | *(none)* | — | — | **Quit** gracefully. Signals the running bridge to disconnect from PipeWire/DRM/X11, clean up its control socket, and exit. |
+| **`-P`** | *(none)* | - | - | **Pause** the active bridge instance. Stops sending frames and closes the FlatBuffers connection, while keeping the PipeWire stream attached for fast resume. |
+| **`-R`** | *(none)* | - | - | **Resume** (and optionally reconfigure) a paused or running bridge instance. Updates **only** the flags explicitly passed on the command line (e.g. `hyperled-bridge -R -f 60` updates `fps` to `60` without clobbering target or resolution). |
+| **`-S`** | *(none)* | - | - | **Status** query. Prints `OK connected=<0\|1> paused=<0\|1> target=<unix:path\|host:port> source=<none\|gamescope\|kms\|x11\|portal> monitor=<conn\|-> res=<WxH> fps=<N> sent_fps=<F> path=<egl\|cpu\|none> hdr=<0\|1> hdr_mode=<mode> verbose=<0\|1>` and exits `0` if running (`1` otherwise). |
+| **`-q`** | *(none)* | - | - | **Quit** gracefully. Signals the running bridge to disconnect from PipeWire/DRM/X11, clean up its control socket, and exit. |
 
 ---
 
@@ -61,7 +61,7 @@ Instead of starting a new capture loop, `-P`, `-R`, `-S`, and `-q` act as client
 1. **FlatBuffers Frame Socket (`-u`):** Sends `Command_Register` and captured `Command_Image` frames to a local HyperHDR daemon.
 2. **Control Socket (`-s`):** Sends runtime commands (`STATUS`, `SET`, `PAUSE`, `RESUME`, `MONITOR`, `MONITORS`, `HDR`, `VERBOSE`, `QUIT`) to a running `hyperled-bridge` process.
 
-### 1. FlatBuffers Frame Socket (`-u`) — Local Video Streaming
+### 1. FlatBuffers Frame Socket (`-u`) - Local Video Streaming
 
 When an upstream HyperHDR FlatBuffers Server is enabled (default), it creates a local UNIX domain socket at **`/tmp/hyperhdr-domain`** (HyperLED's bundled headless HyperHDR instead uses a private `0700` socket at `$XDG_RUNTIME_DIR/hyperled/hyperhdr-flatbuf.sock` via `HYPERLED_FLATBUF_UNIX_SOCKET`). Pointing `hyperled-bridge` at a local socket with `-u <path>` streams frames locally without TCP/IP overhead or `NetOrigin`/token checks.
 
@@ -71,7 +71,7 @@ When an upstream HyperHDR FlatBuffers Server is enabled (default), it creates a 
   ```
 - **Switching from UNIX socket to TCP:** If `FLATBUF_UNIX_SOCK` is set in the environment, passing `-i <REMOTE_IP>` without `-u` overrides it and connects over TCP/IP instead.
 
-### 2. Control Socket (`-s`) — Runtime Control & Live Reconfiguration
+### 2. Control Socket (`-s`) - Runtime Control & Live Reconfiguration
 
 While running, `hyperled-bridge` listens on a `SOCK_STREAM` UNIX socket at `$XDG_RUNTIME_DIR/hyperled-bridge.sock` (falling back to `/tmp/hyperled-bridge.sock` when `XDG_RUNTIME_DIR` is unset).
 
@@ -121,8 +121,8 @@ Any tool or script that speaks to UNIX stream sockets can send newline-terminate
 
 When `gamescope` is not running and `-D` is not set, `hyperled-bridge` automatically probes Desktop Mode capture backends in priority order and switches back to `gamescope` as soon as Gaming Mode returns:
 
-1. **`kms` (DRM/KMS GPU zero-copy — no prompts):** Reads the active CRTC scanout framebuffer via `drmModeGetFB2` / `drmPrimeHandleToFD`, crops to the active plane `SRC_X/Y/W/H` or CRTC viewport, composes hardware plane `rotation`/`reflect` with the connector's physical `"panel orientation"` (handling portrait-mounted handheld panels like Steam Deck's `800×1280` eDP display automatically), reads `HDR_OUTPUT_METADATA`, and downscales via headless EGL/GLES2 (`EGL_PLATFORM_SURFACELESS_MESA` with `EGL_PLATFORM_DEVICE_EXT` fallback for headless NVIDIA and automatic cross-GPU EGL re-binding). Requires `CAP_SYS_ADMIN` (`cap_sys_admin+ep`).
-2. **`x11` (Xorg MIT-SHM / `XGetImage` — no prompts):** Used on Xorg Desktop Mode when `kms` is unavailable (automatically skipped on XWayland).
+1. **`kms` (DRM/KMS GPU zero-copy - no prompts):** Reads the active CRTC scanout framebuffer via `drmModeGetFB2` / `drmPrimeHandleToFD`, crops to the active plane `SRC_X/Y/W/H` or CRTC viewport, composes hardware plane `rotation`/`reflect` with the connector's physical `"panel orientation"` (handling portrait-mounted handheld panels like Steam Deck's `800×1280` eDP display automatically), reads `HDR_OUTPUT_METADATA`, and downscales via headless EGL/GLES2 (`EGL_PLATFORM_SURFACELESS_MESA` with `EGL_PLATFORM_DEVICE_EXT` fallback for headless NVIDIA and automatic cross-GPU EGL re-binding). Requires `CAP_SYS_ADMIN` (`cap_sys_admin+ep`).
+2. **`x11` (Xorg MIT-SHM / `XGetImage` - no prompts):** Used on Xorg Desktop Mode when `kms` is unavailable (automatically skipped on XWayland).
 3. **`portal` (Wayland `xdg-desktop-portal` ScreenCast):** Unprivileged Wayland fallback when `-N` is omitted, persisting a `restore_token` at `$XDG_STATE_HOME/hyperled/portal-restore-token`.
 
 ### Compile-Time Backend Feature Flags (`Makefile`)

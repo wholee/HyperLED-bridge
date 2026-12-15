@@ -2,7 +2,7 @@
 
 Zero-copy PipeWire, DRM/KMS, X11, and Wayland Portal screen-capture daemon streaming downscaled RGB24 frames over UNIX domain sockets or TCP/IP FlatBuffers to HyperLED's headless LED engine ([`wholee/HyperLED-hyperhdr`](https://github.com/wholee/HyperLED-hyperhdr)) or any upstream [HyperHDR](https://github.com/awawa-dev/HyperHDR) / Hyperion server.
 
-Part of the [**HyperLED**](https://github.com/wholee/HyperLED) project—usable both embedded inside HyperLED and standalone on any Linux desktop, SteamOS handheld/console, HTPC, or Batocera appliance.
+Part of the [**HyperLED**](https://github.com/wholee/HyperLED) project, usable both embedded inside HyperLED and standalone on any Linux desktop, SteamOS handheld/console, HTPC, or Batocera appliance.
 
 ## Highlights
 
@@ -14,8 +14,8 @@ Part of the [**HyperLED**](https://github.com/wholee/HyperLED) project—usable 
 - **10-bit HDR Signaling & GLES2 Tone-Mapping:** Detects 10-bit PQ (`SMPTE2084`) and HLG signals from PipeWire `colorTransfer` and DRM `HDR_OUTPUT_METADATA`, supporting both `passthrough` signaling (for HyperHDR's 3D LUT) and on-GPU GLES2 BT.2020 PQ/HLG → sRGB tone-mapping.
 - **Universal Binary Baseline (`glibc 2.36`):** Release binaries are built in Debian 12 (`bookworm`) for broad compatibility across SteamOS, Arch/CachyOS, Fedora/Bazzite, Ubuntu 22.04+/24.04+, Debian 12+, and Batocera v37–v43+.
 - **Two Native Binaries:**
-  - `hyperled-bridge-linux-<arch>` — Full capture daemon (PipeWire + DRM/KMS + X11 + Wayland Portal).
-  - `hyperled-bridge-kms-linux-<arch>` — Minimal KMS-only build linking only `libdrm`, `libEGL`, and `libGLESv2` (no `libpipewire`, `libsystemd`, or `libX11` dependencies).
+  - `hyperled-bridge-linux-<arch>` - Full capture daemon (PipeWire + DRM/KMS + X11 + Wayland Portal).
+  - `hyperled-bridge-kms-linux-<arch>` - Minimal KMS-only build linking only `libdrm`, `libEGL`, and `libGLESv2` (no `libpipewire`, `libsystemd`, or `libX11` dependencies).
 
 ## Documentation
 
@@ -35,4 +35,4 @@ make kms
 
 ## License
 
-MIT License — see [LICENSE](LICENSE).
+MIT License - see [LICENSE](LICENSE).
