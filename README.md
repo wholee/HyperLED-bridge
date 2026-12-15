@@ -1,6 +1,6 @@
 # HyperLED-bridge
 
-Zero-copy PipeWire, DRM/KMS, X11, and Wayland Portal screen-capture daemon streaming downscaled RGB24 frames over UNIX domain sockets or TCP/IP FlatBuffers to [HyperHDR](https://github.com/awawa-dev/HyperHDR) / Hyperion.
+Zero-copy PipeWire, DRM/KMS, X11, and Wayland Portal screen-capture daemon streaming downscaled RGB24 frames over UNIX domain sockets or TCP/IP FlatBuffers to HyperLED's headless LED engine ([`wholee/HyperLED-hyperhdr`](https://github.com/wholee/HyperLED-hyperhdr)) or any upstream [HyperHDR](https://github.com/awawa-dev/HyperHDR) / Hyperion server.
 
 Part of the [**HyperLED**](https://github.com/wholee/HyperLED) project—usable both embedded inside HyperLED and standalone on any Linux desktop, SteamOS handheld/console, HTPC, or Batocera appliance.
 
